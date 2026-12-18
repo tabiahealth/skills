@@ -411,7 +411,7 @@ cannot make a call, say so and stop there, rather than reaching for the token.
 ## Reading an environment
 
 ```bash
-tabia ls pathway --search diabetes      # also: flow, survey, funnel, form-template, program, event-type. --json for machine output
+tabia ls pathway --search diabetes      # also: flow, survey, funnel, form-template, program, event-type, automation-set. --json for machine output
 tabia api /currency                     # declared free of personal data: goes through
 tabia api /me --personal-data           # not declared — most endpoints are not
 tabia api '/pathway?size=5' --personal-data -q '.content[].name'
@@ -629,7 +629,7 @@ import into the wrong organization is the failure mode this naming exists to pre
 
 Flows, surveys, message templates, message channels, the working hours schedules those channels
 select, funnels, form templates, event types and automation sets are carried: naming one anywhere in the file pulls it in. `export` takes `--pathway`, `--flow`, `--funnel`, `--form-template`,
-`--program` and `--event-type`, each repeatable, so a funnel, a form template or an event type can also travel on its own. A form template is never pointed at
+`--program`, `--event-type` and `--automation-set`, each repeatable, so a funnel, a form template, an event type or an automation set can also travel on its own. A form template is never pointed at
 an existing one: on a name clash the import stops and lists it, and the CLI never invents a name. Ask the
 person for the new name and pass it as `--rename <ref>=<name>`; a map that points the item at the existing
 template is refused by the server. A *referenced* pathway is not — it stays a reference for the person
@@ -649,7 +649,11 @@ to its type: a file exported before that, with the whole type inside the event, 
 `pathway-import-event-type-outdated`, and the fix is to export it again from the source.
 
 An automation set travels with the pathways whose steps reference it, once however many steps
-share it, and each step names its sets in order. A set the target already holds under the same name,
+share it, and each step names its sets in order. `tabia export --automation-set <id>` carries one on
+its own, and a set no step references then travels as a plain `AUTOMATION_SET` item; `tabia ls
+automation-set` lists them. An environment that predates picking a set ignores the flag rather than
+refusing it: the CLI warns that `--automation-set` was ignored, or, when the export comes back empty,
+says to export the pathway or program whose steps reference the set instead. Pass that on to the user. A set the target already holds under the same name,
 ignoring case, with the same automations is used rather than created: the dry run says so with a
 `WARNING` (`automation-set-import-reused`) and the write lists it as reused. Same name with other
 automations is a clash the dry run lists like a flow's, and the user chooses between
