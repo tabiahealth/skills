@@ -628,7 +628,7 @@ import into the wrong organization is the failure mode this naming exists to pre
 ### What the package carries, and what it does not
 
 Flows, surveys, message templates, message channels, the working hours schedules those channels
-select, funnels, form templates and event types are carried: naming one anywhere in the file pulls it in. `export` takes `--pathway`, `--flow`, `--funnel`, `--form-template`,
+select, funnels, form templates, event types and automation sets are carried: naming one anywhere in the file pulls it in. `export` takes `--pathway`, `--flow`, `--funnel`, `--form-template`,
 `--program` and `--event-type`, each repeatable, so a funnel, a form template or an event type can also travel on its own. A form template is never pointed at
 an existing one: on a name clash the import stops and lists it, and the CLI never invents a name. Ask the
 person for the new name and pass it as `--rename <ref>=<name>`; a map that points the item at the existing
@@ -647,6 +647,19 @@ dry run lists it with the id of the type holding the name, and the user chooses 
 item's own ref under `EventType`. Ask; never pick for them. A pathway's event carries only a reference
 to its type: a file exported before that, with the whole type inside the event, is refused with
 `pathway-import-event-type-outdated`, and the fix is to export it again from the source.
+
+An automation set travels with the pathways whose steps reference it, once however many steps
+share it, and each step names its sets in order. A set the target already holds under the same name,
+ignoring case, with the same automations is used rather than created: the dry run says so with a
+`WARNING` (`automation-set-import-reused`) and the write lists it as reused. Same name with other
+automations is a clash the dry run lists like a flow's, and the user chooses between
+`--rename <ref>=<name>` and pointing the package at that set, with a resolution for the set item's
+own ref under `AutomationSet`. Ask; never pick for them. Pointing at a set with other automations
+gives the steps that set's automations, and `validate` warns
+(`solution-package-import-automation-set-condition-follows-other-set`) when a step's own automation
+has a condition that then lands on a different automation. An environment that predates sets in a
+package refuses the `AUTOMATION_SET` kind. The `solution-packages` skill covers the format and the
+codes the dry run reports for it.
 
 A working hours schedule is created in the target unless the map points it at one the target
 already has, with a resolution for the schedule item's own ref under `WorkingHoursSchedule`.

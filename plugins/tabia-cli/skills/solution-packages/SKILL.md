@@ -137,7 +137,7 @@ A **care pathway** is never dragged in by being referenced — one pathway menti
 another leaves a placeholder, because packaging it would drag in a second care line
 nobody asked for. A **program** is never dragged in either: a pathway's program stays a
 placeholder unless the program is itself an item, and then the pathway belongs inside it. Flows, surveys, message templates, message channels, the working hours schedules those channels
-select, funnels, form templates and event types are the opposite: naming one anywhere pulls it into the file. A funnel is pulled in only if it is published and has
+select, funnels, form templates, event types and automation sets are the opposite: naming one anywhere pulls it into the file. A funnel is pulled in only if it is published and has
 a live step; any other funnel stays a placeholder. A form template or an event type is pulled in only if it is
 not archived; an archived one stays a placeholder. An export whose every chosen item stays out is
 refused rather than written empty.
@@ -145,7 +145,62 @@ refused rather than written empty.
 The practical consequence when authoring: a flow your pathway starts belongs **in** the
 file as an item; a program, a team or a medical code belongs as a placeholder. An event's `type`
 is always an `EventType` placeholder, never the type written inside the event: put the type in the
-file as an `EVENT_TYPE` item, with the same ref, when the target should get it.
+file as an `EVENT_TYPE` item, with the same ref, when the target should get it. Likewise, a step
+names each automation set it references by an `AutomationSet` placeholder, and the set itself is an
+`AUTOMATION_SET` item with the same ref.
+
+### A step names its automation sets
+
+An `AUTOMATION_SET` item's payload is the set: its `name` and its `taskSpecifications`, the set's
+automations in the order they come in every step that references it. They are written like a step's
+automations, with the organization's references as placeholders, and a condition of one of them on
+another automation of the set names it by the id it has in this list. A set's automation cannot be
+conditioned on another step or on an automation outside the set.
+
+A step (an entry of a pathway's `eventSpecifications`) names its sets under `automationSets`, in
+the order their automations come before its own:
+
+```json
+"automationSets": [
+  { "automationSet": { "$$placeholder": true, "type": "AutomationSet", "ref": "set-prenatal-reminders",
+                       "suggestion": "Prenatal reminders" },
+    "taskSpecificationIds": [101, 102] }
+]
+```
+
+The step's `taskSpecifications` still holds **every** automation, the sets' included, so an import
+that ignores `automationSets` keeps them all as the step's own. `taskSpecificationIds` are the ids,
+in that list, of the automations that come from the set, in the order of the set's own automations.
+The import leaves those out of the step's own automations and takes the set's instead. A condition
+of one of the step's own automations on one of them moves to the set's automation at the same
+position, which is why the order matters. When writing by hand, give the step's own automations ids
+that no automation of its sets uses.
+
+The dry run checks each set and each step's links the way the import does. On the set item:
+
+- `automation-set-import-no-name` or `automation-set-name-too-long` (over 255 characters), at `/name`;
+- `automation-set-import-empty-automation`, an empty entry in the set's list, at
+  `/taskSpecifications/<index>`;
+- a set rule broken, at `/taskSpecifications`: a condition on another step
+  (`automation-set-condition-on-another-step`), on an automation outside the set
+  (`automation-set-condition-outside-set`), or another invalid list (`automation-set-invalid-automations`).
+
+On the step's links, at `/eventSpecifications/<index>/automationSets` of the pathway (under
+`/pathways/<index>` for one inside a program):
+
+- `pathway-import-automation-set-missing`: a link that names no set;
+- `automation-set-field-missing`: a set reads a field the step does not have in its
+  `fieldSpecifications`;
+- `automation-set-duplicate-automation`: once the sets' automations and the step's own are put
+  together, two of them share an id;
+- `pathway-import-automation-set-condition-lost`: an own automation is conditioned on an automation
+  taken from a set, and the set the link lands on has no automation at that position, as when the
+  link is pointed at an existing set with fewer automations.
+
+A link pointed at an existing set that holds **other** automations, while an own automation's
+condition reaches into it, is a `WARNING`,
+`solution-package-import-automation-set-condition-follows-other-set`: the import does not refuse, but
+the condition follows whatever automation sits at the same position of that set. Name it to the user.
 
 ### A program carries its care pathways inside it
 
@@ -172,7 +227,8 @@ before relinking anything. Do not try to sort the items.
 ### A flow's name is unique per organization
 
 Two flows cannot share a name in one organization, and the check is case-insensitive and
-counts archived ones. A funnel's name is unique per organization too, on the same terms.
+counts archived ones. A funnel's name is unique per organization too, on the same terms, and so is
+an automation set's, ignoring case.
 Importing a file whose flow or funnel name is already taken fails the **whole** package, so
 both the wizard and the CLI check the names first and offer, per item, to create it under
 another name or to point the package at the one the organization already has (nothing is
@@ -192,6 +248,15 @@ import. Before recommending that choice, read those warnings, say which cohorts 
 let the user decide whether to add or unarchive them in the target first. The same goes for a
 cohort that an outcome of the funnel's steps names (`funnel-import-outcome-cohort-not-found`,
 `funnel-import-outcome-cohort-archived`): without it the outcome stops moving patients to a cohort.
+
+An automation set the organization already holds under the same name, with the **same
+automations**, is used without asking: the dry run reports it as a `WARNING`
+(`automation-set-import-reused`) and the write lists it as reused. The automations are compared as the
+import would write them, references by the id they resolve to, so a set whose automations point at an
+item the package creates never matches, since that item does not exist yet. Same name with other
+automations is a clash like a flow's: rename the set, or point the package at the existing one with a
+resolution for the set item's own ref under `AutomationSet`, and the steps link to that set and get
+its automations. Ask the user which.
 
 Nothing constrains a pathway's, a program's, a survey's or a working hours schedule's name.
 
@@ -233,6 +298,7 @@ Importing is not publishing. Say this to the user rather than letting them disco
 | program | **a new program**, with the care pathways it carries created inside it as pathways arrive |
 | form template | **created whole**, never reused — on a name the organization already uses the import stops, and the operator picks a new name with `--rename` |
 | working hours schedule | as exported, never as the organization's default |
+| automation set | **a new set with its automations**, or the organization's set of the same name when it holds the same automations; each step references its sets in the file's order and, unless the set was pointed at another one, ends with the automations it had at the source |
 | event type | **created with its fields, presets and tasks**, or pointed at one the organization already has; on a name it already uses the import stops until the operator renames it, or points it at the existing type when that type is active |
 
 A funnel carries its **cohorts** inside its payload, as `cohorts`: a list of `{name, description,
