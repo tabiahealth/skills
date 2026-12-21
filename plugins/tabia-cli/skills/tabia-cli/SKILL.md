@@ -411,7 +411,7 @@ cannot make a call, say so and stop there, rather than reaching for the token.
 ## Reading an environment
 
 ```bash
-tabia ls pathway --search diabetes      # also: flow, survey, funnel, form-template, program, event-type. --json for machine output
+tabia ls pathway --search diabetes      # also: flow, survey, funnel, form-template, program, event-type, automation-set. --json for machine output
 tabia api /currency                     # declared free of personal data: goes through
 tabia api /me --personal-data           # not declared — most endpoints are not
 tabia api '/pathway?size=5' --personal-data -q '.content[].name'
@@ -628,8 +628,8 @@ import into the wrong organization is the failure mode this naming exists to pre
 ### What the package carries, and what it does not
 
 Flows, surveys, message templates, message channels, the working hours schedules those channels
-select, funnels, form templates and event types are carried: naming one anywhere in the file pulls it in. `export` takes `--pathway`, `--flow`, `--funnel`, `--form-template`,
-`--program` and `--event-type`, each repeatable, so a funnel, a form template or an event type can also travel on its own. A form template is never pointed at
+select, funnels, form templates, event types and automation sets are carried: naming one anywhere in the file pulls it in. `export` takes `--pathway`, `--flow`, `--funnel`, `--form-template`,
+`--program`, `--event-type` and `--automation-set`, each repeatable, so a funnel, a form template, an event type or an automation set can also travel on its own. A form template is never pointed at
 an existing one: on a name clash the import stops and lists it, and the CLI never invents a name. Ask the
 person for the new name and pass it as `--rename <ref>=<name>`; a map that points the item at the existing
 template is refused by the server. A *referenced* pathway is not — it stays a reference for the person
@@ -647,6 +647,23 @@ dry run lists it with the id of the type holding the name, and the user chooses 
 item's own ref under `EventType`. Ask; never pick for them. A pathway's event carries only a reference
 to its type: a file exported before that, with the whole type inside the event, is refused with
 `pathway-import-event-type-outdated`, and the fix is to export it again from the source.
+
+An automation set travels with the pathways whose steps reference it, once however many steps
+share it, and each step names its sets in order. `tabia export --automation-set <id>` carries one on
+its own, and a set no step references then travels as a plain `AUTOMATION_SET` item; `tabia ls
+automation-set` lists them. An environment that predates picking a set ignores the flag rather than
+refusing it: the CLI warns that `--automation-set` was ignored, or, when the export comes back empty,
+says to export the pathway or program whose steps reference the set instead. Pass that on to the user. A set the target already holds under the same name,
+ignoring case, with the same automations is used rather than created: the dry run says so with a
+`WARNING` (`automation-set-import-reused`) and the write lists it as reused. Same name with other
+automations is a clash the dry run lists like a flow's, and the user chooses between
+`--rename <ref>=<name>` and pointing the package at that set, with a resolution for the set item's
+own ref under `AutomationSet`. Ask; never pick for them. Pointing at a set with other automations
+gives the steps that set's automations, and `validate` warns
+(`solution-package-import-automation-set-condition-follows-other-set`) when a step's own automation
+has a condition that then lands on a different automation. An environment that predates sets in a
+package refuses the `AUTOMATION_SET` kind. The `solution-packages` skill covers the format and the
+codes the dry run reports for it.
 
 A working hours schedule is created in the target unless the map points it at one the target
 already has, with a resolution for the schedule item's own ref under `WorkingHoursSchedule`.
